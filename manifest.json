@@ -1,0 +1,23 @@
+{
+  "name": "Nútrika",
+  "short_name": "Nútrika",
+  "description": "Aventura de plataformas ilustrada protagonizada por Nútrika la nutria.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#1e3a2f",
+  "theme_color": "#1e3a2f",
+  "icons": [
+    {
+      "src": "index.icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "index.apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

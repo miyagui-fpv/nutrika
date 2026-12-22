@@ -1,9 +1,14 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 	<head>
 		<meta charset="utf-8">
-		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+		<meta name="mobile-web-app-capable" content="yes">
+		<meta name="apple-mobile-web-app-capable" content="yes">
+		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+		<meta name="theme-color" content="#1e3a2f">
 		<title>Nútrika</title>
+		<link rel="manifest" href="manifest.json">
 		<style>
 html, body, #canvas {
 	margin: 0;
@@ -11,15 +16,22 @@ html, body, #canvas {
 	border: 0;
 }
 
-body {
-	color: white;
-	background-color: black;
+html, body {
+	width: 100%;
+	height: 100%;
 	overflow: hidden;
+	background-color: #1e3a2f;
+	color: #fff7e4;
 	touch-action: none;
+	overscroll-behavior: none;
+	-webkit-user-select: none;
+	user-select: none;
 }
 
 #canvas {
 	display: block;
+	width: 100%;
+	height: 100%;
 }
 
 #canvas:focus {
@@ -38,12 +50,13 @@ body {
 }
 
 #status {
-	background-color: #242424;
+	background-color: #1e3a2f;
 	display: flex;
 	flex-direction: column;
 	justify-content: center;
 	align-items: center;
 	visibility: hidden;
+	z-index: 20;
 }
 
 #status-splash {
@@ -89,19 +102,111 @@ body {
 	text-align: center;
 	z-index: 1;
 }
+
+#rotate-overlay {
+	position: fixed;
+	inset: 0;
+	background: radial-gradient(circle at center, #2d5545 0%, #162b22 100%);
+	display: none;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 18px;
+	padding: 28px;
+	text-align: center;
+	z-index: 100;
+	font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+#rotate-overlay.visible {
+	display: flex;
+}
+
+.rotate-icon {
+	width: 78px;
+	height: 78px;
+	color: #ffe678;
+	animation: rotateHint 2.2s ease-in-out infinite;
+}
+
+@keyframes rotateHint {
+	0%, 20% { transform: rotate(0deg); }
+	50%, 75% { transform: rotate(-90deg); }
+	100% { transform: rotate(0deg); }
+}
+
+#rotate-overlay h2 {
+	margin: 0;
+	font-size: 1.55rem;
+	color: #ffe678;
+	text-shadow: 0 3px 0 #3b2113;
+}
+
+#rotate-overlay p {
+	margin: 0;
+	font-size: 1rem;
+	color: #fff7e4;
+	max-width: 300px;
+	opacity: 0.92;
+}
+
+.fs-action-btn {
+	margin-top: 6px;
+	padding: 14px 26px;
+	border-radius: 16px;
+	border: 3px solid #3b2113;
+	border-bottom-width: 6px;
+	background: linear-gradient(180deg, #f5c45e 0%, #d99b26 100%);
+	color: #3b2113;
+	font-weight: 800;
+	font-size: 1rem;
+	letter-spacing: 0.04em;
+	cursor: pointer;
+	box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+.fs-action-btn:active {
+	transform: translateY(2px);
+	border-bottom-width: 4px;
+}
+
+#fs-btn {
+	position: fixed;
+	bottom: max(12px, env(safe-area-inset-bottom));
+	left: 50%;
+	transform: translateX(-50%);
+	z-index: 40;
+	display: none;
+	align-items: center;
+	gap: 6px;
+	padding: 8px 16px;
+	border-radius: 999px;
+	border: 2px solid rgba(255, 230, 120, 0.78);
+	background: rgba(20, 38, 30, 0.72);
+	color: #fff7e4;
+	font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+	font-size: 13px;
+	font-weight: 700;
+	backdrop-filter: blur(4px);
+	cursor: pointer;
+}
+
+#fs-btn.visible {
+	display: inline-flex;
+}
 		</style>
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
 
-			<script defer src="https://stats.detector-cv.com/script.js" data-website-id="7adaf55c-d009-401e-a53b-0ff9b7253938"></script>
+		<script defer src="https://stats.detector-cv.com/script.js" data-website-id="7adaf55c-d009-401e-a53b-0ff9b7253938"></script>
 	</head>
 	<body>
 		<canvas id="canvas">
-			Your browser does not support the canvas tag.
+			Tu navegador no soporta el elemento canvas.
 		</canvas>
 
 		<noscript>
-			Your browser does not support JavaScript.
+			Tu navegador no soporta JavaScript.
 		</noscript>
 
 		<div id="status">
@@ -110,9 +215,113 @@ body {
 			<div id="status-notice"></div>
 		</div>
 
+		<div id="rotate-overlay" role="dialog" aria-live="polite">
+			<svg class="rotate-icon" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+				<rect x="20" y="8" width="24" height="48" rx="5"></rect>
+				<circle cx="32" cy="48" r="1.5" fill="currentColor"></circle>
+				<path d="M12 22a22 22 0 0 1 6-10"></path>
+				<path d="M10 14v8h8"></path>
+			</svg>
+			<h2>¡Gira el móvil en horizontal!</h2>
+			<p>Para jugar a Nútrika a pantalla completa y con controles táctiles cómodos.</p>
+			<button type="button" class="fs-action-btn" id="rotate-fs-btn">PANTALLA COMPLETA</button>
+		</div>
+
+		<button type="button" id="fs-btn" aria-label="Pantalla completa">
+			<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+				<path d="M8 3H5a2 2 0 0 0-2 2v3"></path>
+				<path d="M21 8V5a2 2 0 0 0-2-2h-3"></path>
+				<path d="M3 16v3a2 2 0 0 0 2 2h3"></path>
+				<path d="M16 21h3a2 2 0 0 0 2-2v-3"></path>
+			</svg>
+			<span>Pantalla completa</span>
+		</button>
+
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":62725816,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+(function () {
+	const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+	const rotateOverlay = document.getElementById('rotate-overlay');
+	const rotateFsBtn = document.getElementById('rotate-fs-btn');
+	const fsBtn = document.getElementById('fs-btn');
+
+	function isFullscreen() {
+		return !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
+	}
+
+	function lockLandscape() {
+		try {
+			if (screen.orientation && typeof screen.orientation.lock === 'function') {
+				screen.orientation.lock('landscape').catch(function () {});
+			}
+		} catch (e) {}
+	}
+
+	function requestFullscreenAndLock() {
+		const el = document.documentElement;
+		const req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+		if (req && !isFullscreen()) {
+			try {
+				const res = req.call(el);
+				if (res && typeof res.then === 'function') {
+					res.then(lockLandscape).catch(lockLandscape);
+				} else {
+					lockLandscape();
+				}
+			} catch (e) {
+				lockLandscape();
+			}
+		} else {
+			lockLandscape();
+		}
+	}
+
+	function updateOrientationUI() {
+		const isPortrait = window.innerHeight > window.innerWidth;
+		if (isTouchDevice && isPortrait) {
+			rotateOverlay.classList.add('visible');
+			fsBtn.classList.remove('visible');
+		} else {
+			rotateOverlay.classList.remove('visible');
+			const canFs = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+			if (isTouchDevice && canFs && !isFullscreen()) {
+				fsBtn.classList.add('visible');
+			} else {
+				fsBtn.classList.remove('visible');
+			}
+		}
+	}
+
+	let autoFsTried = false;
+	function onFirstGesture() {
+		if (!isTouchDevice || autoFsTried) {
+			return;
+		}
+		autoFsTried = true;
+		requestFullscreenAndLock();
+	}
+
+	if (isTouchDevice) {
+		document.addEventListener('pointerup', onFirstGesture, { once: true, passive: true });
+		document.addEventListener('touchend', onFirstGesture, { once: true, passive: true });
+	}
+
+	rotateFsBtn.addEventListener('click', function () {
+		requestFullscreenAndLock();
+	});
+
+	fsBtn.addEventListener('click', function () {
+		requestFullscreenAndLock();
+	});
+
+	window.addEventListener('resize', updateOrientationUI);
+	window.addEventListener('orientationchange', updateOrientationUI);
+	document.addEventListener('fullscreenchange', updateOrientationUI);
+	document.addEventListener('webkitfullscreenchange', updateOrientationUI);
+	updateOrientationUI();
+}());
+
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":63608008,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -175,7 +384,6 @@ const engine = new Engine(GODOT_CONFIG);
 			} catch (err) {
 				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
 			}
-			// There's a chance that installing the service worker would fix the issue
 			Promise.race([
 				serviceWorkerRegistrationPromise.then((registration) => {
 					if (registration != null) {
@@ -183,18 +391,15 @@ const engine = new Engine(GODOT_CONFIG);
 					}
 					return registration;
 				}).then(() => engine.installServiceWorker()),
-				// For some reason, `getRegistration()` can stall
 				new Promise((resolve) => {
 					setTimeout(() => resolve(), 2000);
 				}),
 			]).then(() => {
-				// Reload if there was no error.
 				window.location.reload();
 			}).catch((err) => {
 				console.error('Error while registering service worker:', err);
 			});
 		} else {
-			// Display the message as usual
 			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
 			displayFailureNotice(missingMsg + missing.join('\n'));
 		}

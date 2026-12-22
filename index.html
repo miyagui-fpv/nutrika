@@ -170,6 +170,30 @@ html, body {
 	border-bottom-width: 4px;
 }
 
+.fs-skip-btn {
+	margin-top: 2px;
+	padding: 10px 22px;
+	border-radius: 12px;
+	border: 2px solid rgba(255, 247, 228, 0.45);
+	background: transparent;
+	color: #fff7e4;
+	font-weight: 700;
+	font-size: 0.92rem;
+	cursor: pointer;
+}
+
+.fs-skip-btn:active {
+	background: rgba(255, 247, 228, 0.14);
+}
+
+#rotate-hint {
+	margin: 0;
+	font-size: 0.85rem;
+	color: #ffd6a5;
+	max-width: 310px;
+	min-height: 1.2em;
+}
+
 #fs-btn {
 	position: fixed;
 	bottom: max(12px, env(safe-area-inset-bottom));
@@ -225,6 +249,8 @@ html, body {
 			<h2>¡Gira el móvil en horizontal!</h2>
 			<p>Para jugar a Nútrika a pantalla completa y con controles táctiles cómodos.</p>
 			<button type="button" class="fs-action-btn" id="rotate-fs-btn">PANTALLA COMPLETA</button>
+			<button type="button" class="fs-skip-btn" id="rotate-skip-btn">CONTINUAR ASÍ</button>
+			<p id="rotate-hint" aria-live="polite"></p>
 		</div>
 
 		<button type="button" id="fs-btn" aria-label="Pantalla completa">
@@ -243,7 +269,10 @@ html, body {
 	const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 	const rotateOverlay = document.getElementById('rotate-overlay');
 	const rotateFsBtn = document.getElementById('rotate-fs-btn');
+	const rotateSkipBtn = document.getElementById('rotate-skip-btn');
+	const rotateHint = document.getElementById('rotate-hint');
 	const fsBtn = document.getElementById('fs-btn');
+	let overlayDismissed = false;
 
 	function isFullscreen() {
 		return !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
@@ -278,7 +307,11 @@ html, body {
 
 	function updateOrientationUI() {
 		const isPortrait = window.innerHeight > window.innerWidth;
-		if (isTouchDevice && isPortrait) {
+		if (!isPortrait) {
+			overlayDismissed = false;
+			if (rotateHint) rotateHint.textContent = '';
+		}
+		if (isTouchDevice && isPortrait && !overlayDismissed) {
 			rotateOverlay.classList.add('visible');
 			fsBtn.classList.remove('visible');
 		} else {
@@ -293,8 +326,11 @@ html, body {
 	}
 
 	let autoFsTried = false;
-	function onFirstGesture() {
+	function onFirstGesture(e) {
 		if (!isTouchDevice || autoFsTried) {
+			return;
+		}
+		if (e && e.target && (e.target.id === 'rotate-skip-btn' || e.target.id === 'rotate-fs-btn' || e.target.id === 'fs-btn')) {
 			return;
 		}
 		autoFsTried = true;
@@ -306,11 +342,27 @@ html, body {
 		document.addEventListener('touchend', onFirstGesture, { once: true, passive: true });
 	}
 
-	rotateFsBtn.addEventListener('click', function () {
+	rotateFsBtn.addEventListener('click', function (e) {
+		e.stopPropagation();
+		autoFsTried = true;
 		requestFullscreenAndLock();
+		setTimeout(function () {
+			if (window.innerHeight > window.innerWidth && !overlayDismissed) {
+				rotateHint.textContent = 'Si no gira solo, gira el móvil o abre el enlace en Chrome/Safari (o pulsa «Continuar así»).';
+			}
+		}, 450);
 	});
 
-	fsBtn.addEventListener('click', function () {
+	rotateSkipBtn.addEventListener('click', function (e) {
+		e.stopPropagation();
+		autoFsTried = true;
+		overlayDismissed = true;
+		updateOrientationUI();
+	});
+
+	fsBtn.addEventListener('click', function (e) {
+		e.stopPropagation();
+		autoFsTried = true;
 		requestFullscreenAndLock();
 	});
 

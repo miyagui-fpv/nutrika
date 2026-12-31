@@ -8,7 +8,6 @@
 		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 		<meta name="theme-color" content="#1e3a2f">
 		<title>Nútrika</title>
-		<link rel="manifest" href="manifest.json">
 		<style>
 html, body, #canvas {
 	margin: 0;
@@ -196,27 +195,41 @@ html, body {
 
 #fs-btn {
 	position: fixed;
-	bottom: max(12px, env(safe-area-inset-bottom));
+	top: max(6px, env(safe-area-inset-top));
 	left: 50%;
 	transform: translateX(-50%);
 	z-index: 40;
 	display: none;
 	align-items: center;
 	gap: 6px;
-	padding: 8px 16px;
+	padding: 5px 10px 5px 12px;
 	border-radius: 999px;
-	border: 2px solid rgba(255, 230, 120, 0.78);
+	border: 2px solid rgba(255, 230, 120, 0.72);
 	background: rgba(20, 38, 30, 0.72);
 	color: #fff7e4;
 	font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-	font-size: 13px;
+	font-size: 12px;
 	font-weight: 700;
+	opacity: 0.86;
 	backdrop-filter: blur(4px);
 	cursor: pointer;
 }
 
 #fs-btn.visible {
 	display: inline-flex;
+}
+
+#fs-dismiss {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	margin-left: 2px;
+	width: 18px;
+	height: 18px;
+	border-radius: 50%;
+	background: rgba(255, 247, 228, 0.16);
+	font-size: 11px;
+	line-height: 1;
 }
 		</style>
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
@@ -246,33 +259,77 @@ html, body {
 				<path d="M12 22a22 22 0 0 1 6-10"></path>
 				<path d="M10 14v8h8"></path>
 			</svg>
-			<h2>¡Gira el móvil en horizontal!</h2>
-			<p>Para jugar a Nútrika a pantalla completa y con controles táctiles cómodos.</p>
+			<h2 id="rotate-title">¡Gira el móvil en horizontal!</h2>
+			<p id="rotate-desc">Para jugar a Nútrika a pantalla completa y con controles táctiles cómodos.</p>
 			<button type="button" class="fs-action-btn" id="rotate-fs-btn">PANTALLA COMPLETA</button>
 			<button type="button" class="fs-skip-btn" id="rotate-skip-btn">CONTINUAR ASÍ</button>
 			<p id="rotate-hint" aria-live="polite"></p>
 		</div>
 
 		<button type="button" id="fs-btn" aria-label="Pantalla completa">
-			<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+			<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 				<path d="M8 3H5a2 2 0 0 0-2 2v3"></path>
 				<path d="M21 8V5a2 2 0 0 0-2-2h-3"></path>
 				<path d="M3 16v3a2 2 0 0 0 2 2h3"></path>
 				<path d="M16 21h3a2 2 0 0 0 2-2v-3"></path>
 			</svg>
-			<span>Pantalla completa</span>
+			<span id="fs-btn-label">Pantalla completa</span>
+			<span id="fs-dismiss" role="button" aria-label="Ocultar">✕</span>
 		</button>
 
 		<script src="index.js"></script>
 		<script>
+const IS_EN = !/^es\b/i.test((navigator.language || 'es'));
+if (IS_EN) {
+	document.documentElement.lang = 'en';
+}
+const I18N = IS_EN ? {
+	rotateTitle: 'Rotate your phone to landscape!',
+	rotateDesc: 'Play Nútrika in fullscreen with comfortable touch controls.',
+	rotateFs: 'FULLSCREEN',
+	rotateSkip: 'CONTINUE ANYWAY',
+	rotateHint: 'If it does not rotate automatically, turn your phone or open the link in Chrome/Safari (or tap "Continue anyway").',
+	fsLabel: 'Fullscreen',
+	fsDismiss: 'Hide',
+	missingHeader: 'Error\nThe following features required to run this game on the Web are missing:\n',
+	swFail: 'Could not enable cross-origin isolation (Service Worker). Please open this page in Chrome, Firefox, Edge or Safari.\n',
+	unknownErr: 'An unknown error occurred.',
+} : {
+	rotateTitle: '¡Gira el móvil en horizontal!',
+	rotateDesc: 'Para jugar a Nútrika a pantalla completa y con controles táctiles cómodos.',
+	rotateFs: 'PANTALLA COMPLETA',
+	rotateSkip: 'CONTINUAR ASÍ',
+	rotateHint: 'Si no gira solo, gira el móvil o abre el enlace en Chrome/Safari (o pulsa «Continuar así»).',
+	fsLabel: 'Pantalla completa',
+	fsDismiss: 'Ocultar',
+	missingHeader: 'Error\nFaltan las siguientes funciones del navegador para ejecutar el juego:\n',
+	swFail: 'No se pudo activar el aislamiento del navegador (Service Worker). Abre el enlace en Chrome, Firefox, Edge o Safari.\n',
+	unknownErr: 'Se ha producido un error desconocido.',
+};
+
 (function () {
-	const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+	const isCoarsePointer = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+	const isMobileUA = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+	const isTouchDevice = isCoarsePointer || isMobileUA;
 	const rotateOverlay = document.getElementById('rotate-overlay');
+	const rotateTitle = document.getElementById('rotate-title');
+	const rotateDesc = document.getElementById('rotate-desc');
 	const rotateFsBtn = document.getElementById('rotate-fs-btn');
 	const rotateSkipBtn = document.getElementById('rotate-skip-btn');
 	const rotateHint = document.getElementById('rotate-hint');
 	const fsBtn = document.getElementById('fs-btn');
+	const fsBtnLabel = document.getElementById('fs-btn-label');
+	const fsDismiss = document.getElementById('fs-dismiss');
 	let overlayDismissed = false;
+	let fsDismissed = false;
+
+	if (rotateTitle) rotateTitle.textContent = I18N.rotateTitle;
+	if (rotateDesc) rotateDesc.textContent = I18N.rotateDesc;
+	if (rotateFsBtn) rotateFsBtn.textContent = I18N.rotateFs;
+	if (rotateSkipBtn) rotateSkipBtn.textContent = I18N.rotateSkip;
+	if (fsBtnLabel) fsBtnLabel.textContent = I18N.fsLabel;
+	if (fsBtn) fsBtn.setAttribute('aria-label', I18N.fsLabel);
+	if (fsDismiss) fsDismiss.setAttribute('aria-label', I18N.fsDismiss);
 
 	function isFullscreen() {
 		return !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
@@ -317,7 +374,7 @@ html, body {
 		} else {
 			rotateOverlay.classList.remove('visible');
 			const canFs = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
-			if (isTouchDevice && canFs && !isFullscreen()) {
+			if (isTouchDevice && canFs && !isFullscreen() && !fsDismissed) {
 				fsBtn.classList.add('visible');
 			} else {
 				fsBtn.classList.remove('visible');
@@ -330,7 +387,7 @@ html, body {
 		if (!isTouchDevice || autoFsTried) {
 			return;
 		}
-		if (e && e.target && (e.target.id === 'rotate-skip-btn' || e.target.id === 'rotate-fs-btn' || e.target.id === 'fs-btn')) {
+		if (e && e.target && (e.target.id === 'rotate-skip-btn' || e.target.id === 'rotate-fs-btn' || e.target.id === 'fs-btn' || e.target.id === 'fs-dismiss' || (e.target.closest && e.target.closest('#fs-btn')))) {
 			return;
 		}
 		autoFsTried = true;
@@ -348,7 +405,7 @@ html, body {
 		requestFullscreenAndLock();
 		setTimeout(function () {
 			if (window.innerHeight > window.innerWidth && !overlayDismissed) {
-				rotateHint.textContent = 'Si no gira solo, gira el móvil o abre el enlace en Chrome/Safari (o pulsa «Continuar así»).';
+				rotateHint.textContent = I18N.rotateHint;
 			}
 		}, 450);
 	});
@@ -359,6 +416,14 @@ html, body {
 		overlayDismissed = true;
 		updateOrientationUI();
 	});
+
+	if (fsDismiss) {
+		fsDismiss.addEventListener('click', function (e) {
+			e.stopPropagation();
+			fsDismissed = true;
+			updateOrientationUI();
+		});
+	}
 
 	fsBtn.addEventListener('click', function (e) {
 		e.stopPropagation();
@@ -373,7 +438,7 @@ html, body {
 	updateOrientationUI();
 }());
 
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":63640376,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":84901432,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -418,7 +483,7 @@ const engine = new Engine(GODOT_CONFIG);
 		} else if (typeof err === 'string') {
 			setStatusNotice(err);
 		} else {
-			setStatusNotice('An unknown error occurred.');
+			setStatusNotice(I18N.unknownErr);
 		}
 		setStatusMode('notice');
 		initializing = false;
@@ -450,10 +515,11 @@ const engine = new Engine(GODOT_CONFIG);
 				window.location.reload();
 			}).catch((err) => {
 				console.error('Error while registering service worker:', err);
+				const msg = (err instanceof Error ? err.message : String(err || ''));
+				displayFailureNotice(I18N.swFail + missing.join('\n') + (msg ? '\n' + msg : ''));
 			});
 		} else {
-			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
-			displayFailureNotice(missingMsg + missing.join('\n'));
+			displayFailureNotice(I18N.missingHeader + missing.join('\n'));
 		}
 	} else {
 		setStatusMode('progress');
